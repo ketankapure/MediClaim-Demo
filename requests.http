@@ -1,0 +1,28 @@
+@base=http://localhost:5080
+# Fill these only in your local working copy. Never commit credentials/tokens.
+@password=REPLACE_LOCAL_OFFICER_PASSWORD
+@token=REPLACE_WITH_LOGIN_ACCESS_TOKEN
+
+GET {{base}}/health
+
+###
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{"userName":"officer","password":"{{password}}"}
+
+###
+GET {{base}}/api/claims/lookups
+Authorization: Bearer {{token}}
+
+###
+GET {{base}}/api/claims
+Authorization: Bearer {{token}}
+
+###
+# Replace IDs/date using the lookups returned by your own local database.
+POST {{base}}/api/claims
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"memberId":1,"hospitalId":1,"policyId":1,"serviceDate":"2026-12-18","amount":1000.00,"description":"Synthetic demo claim"}

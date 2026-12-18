@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><UserSecretsId>mediclaim-local-demo</UserSecretsId></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Scalar.AspNetCore" Version="3.5.2" />
+    <ProjectReference Include="../MediClaim.Infrastructure/MediClaim.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.*" />
+  </ItemGroup>
+</Project>

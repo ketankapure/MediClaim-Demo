@@ -1,0 +1,126 @@
+@if (!session()) {
+  <main class="login-shell">
+    <section class="intro">
+      <div class="brand"><span class="mark">+</span> MediClaim</div>
+      <h1>Healthcare claims,<br>made clear.</h1>
+      <p class="sub">A local TPA workflow demonstration for submitting, reviewing and tracking medical claims.</p>
+      <div class="feature-row"><span>Claim review</span><span>Policy checks</span><span>Audit history</span></div>
+      <div class="mini"><div><small>Claim workflow</small><strong>Submit → Review → Decision</strong></div><span class="status Pending">Pending</span></div>
+      <p class="demo">Personal demo · Synthetic data only</p>
+    </section>
+    <section class="login-form">
+      <div class="login-inner">
+        <h2>Sign in</h2><p class="muted">Use your locally configured demo account.</p>
+        @if(error()){<div role="alert" class="error">{{error()}}</div>}
+        <form (ngSubmit)="login()" #loginForm="ngForm">
+          <label>Username<input name="username" [(ngModel)]="username" autocomplete="username" required></label>
+          <label>Password<input type="password" name="password" [(ngModel)]="password" autocomplete="current-password" required></label>
+          <button class="primary full" [disabled]="busy()||loginForm.invalid">{{busy()?'Signing in…':'Sign in'}}</button>
+        </form>
+        <small class="muted">Accounts: officer or admin. Passwords are set on your machine.</small>
+      </div>
+    </section>
+  </main>
+} @else {
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="mark">+</span> MediClaim</div>
+      <div class="section-label">WORKSPACE</div>
+      <div class="nav" [class.active]="workspace()==='Claims'" (click)="openClaims()"><span>▤</span> Claims</div>
+      @if(session()?.role==='Admin'){<div class="nav" [class.active]="workspace()==='Reference'" (click)="openReference()"><span>⚙</span> Reference data</div>}
+      <div class="aside-note"><span class="live"></span> Local demo<br><small>Synthetic records only</small></div>
+      <div class="profile"><div class="avatar">{{session()!.userName.slice(0,1).toUpperCase()}}</div><div><strong>{{session()!.userName}}</strong><small>{{session()!.role}}</small></div></div>
+      <button class="logout" (click)="logout()">Sign out</button>
+    </aside>
+    <main class="main">
+      <header><div><p class="eyebrow">{{workspace()==='Claims'?'CLAIMS WORKSPACE':'REFERENCE DATA'}}</p><h1>{{workspace()==='Claims'?'Claims overview':'Manage reference data'}}</h1><p class="muted">{{workspace()==='Claims'?'Review medical claims and track their processing status.':'Create, edit or remove members, hospitals and policies.'}}</p></div>@if(workspace()==='Claims'){<button class="primary" (click)="openNew()">+ New claim</button>}</header>
+      @if(error()){<div class="error" role="alert">{{error()}} <button (click)="error.set('')">Dismiss</button></div>}
+      @if(notice()){<div class="success" role="status">{{notice()}} <button (click)="notice.set('')">Dismiss</button></div>}
+      @if(workspace()==='Claims'){
+      <section class="stats">
+        <article><span>Total claims</span><strong>{{claims().length}}</strong><small>Active records</small></article>
+        <article><span>Pending review</span><strong>{{count('Pending')}}</strong><small>{{pendingAmount() | currency:'AED':'code':'1.0-0'}} pending</small></article>
+        <article><span>Approved</span><strong>{{count('Approved')}}</strong><small>Accepted claims</small></article>
+        <article><span>Rejected</span><strong>{{count('Rejected')}}</strong><small>With rejection reason</small></article>
+      </section>
+      <section class="panel" *ngIf="workspace() === 'Claims'">
+        <div class="panel-head"><div><h2>Claims register</h2><p class="muted">{{visible().length}} matching records</p></div><button class="secondary" [disabled]="busy()" (click)="refresh()">Refresh</button></div>
+        <div class="toolbar">
+          <div class="tabs">@for(tab of ['All','Pending','Approved','Rejected'];track tab){<button [class.selected]="filter()===tab" (click)="changeFilter(tab)">{{tab}}</button>}</div>
+          <input class="search" aria-label="Search claims" placeholder="Search claims, members, hospitals" [ngModel]="query()" (ngModelChange)="search($event)">
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Reference / date</th><th>Member</th><th>Hospital</th><th>Amount (AED)</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>@for(c of paged();track c.id){
+            <tr><td><strong>{{c.reference.startsWith('MC-')?c.reference.slice(0,12)+'…':c.reference}}</strong><small>{{c.serviceDate}}</small></td><td>{{c.memberName}}</td><td>{{c.hospitalName}}</td><td class="amount">{{c.amount|number:'1.2-2'}}</td><td><span [class]="'status '+c.status">{{c.status}}</span></td><td><div class="actions"><button class="link" (click)="view(c)">View</button>@if(c.status==='Pending'){<button class="link" (click)="openEdit(c)">Edit</button>@if(session()?.role==='Admin'){<button class="link" (click)="ask(c,'Approved')">Approve</button><button class="link danger-link" (click)="ask(c,'Rejected')">Reject</button>}}</div></td></tr>
+          }@empty{<tr><td colspan="6" class="empty">{{busy()?'Loading claims…':'No matching claims.'}}</td></tr>}</tbody>
+        </table></div>
+        <div class="pagination"><small>Page {{page()}} of {{pages()}}</small><div><button class="secondary" [disabled]="page()<=1" (click)="page.set(page()-1)">Previous</button> <button class="secondary" [disabled]="page()>=pages()" (click)="page.set(page()+1)">Next</button></div></div>
+      </section>
+      } @else {
+      <section class="panel reference-panel">
+        <div class="panel-head"><div><h2>Reference data</h2><p class="muted">Admin-only management for claim dropdown values</p></div></div>
+        <div class="toolbar"><div class="tabs">@for(tab of referenceTabs;track tab){<button [class.selected]="referenceTab()===tab" (click)="changeReferenceTab(tab)">{{tab}}</button>}</div></div>
+        @if(referenceTab()==='Members'){
+          <div class="panel-head"><h3>Members</h3><button class="primary" (click)="openRefEditor('Member')">+ Add member</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Member number</th><th>Name</th><th>Actions</th></tr></thead><tbody>@for(m of members();track m.id){<tr><td>{{m.memberNumber}}</td><td>{{m.name}}</td><td><div class="actions"><button class="link" (click)="openRefEditor('Member',m.id)">Edit</button><button class="link danger-link" (click)="deleteReference('Member',m.id)">Delete</button></div></td></tr>}@empty{<tr><td colspan="3" class="empty">No members.</td></tr>}</tbody></table></div>
+        } @else if(referenceTab()==='Hospitals'){
+          <div class="panel-head"><h3>Hospitals</h3><button class="primary" (click)="openRefEditor('Hospital')">+ Add hospital</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Actions</th></tr></thead><tbody>@for(h of hospitals();track h.id){<tr><td>{{h.name}}</td><td><div class="actions"><button class="link" (click)="openRefEditor('Hospital',h.id)">Edit</button><button class="link danger-link" (click)="deleteReference('Hospital',h.id)">Delete</button></div></td></tr>}@empty{<tr><td colspan="2" class="empty">No hospitals.</td></tr>}</tbody></table></div>
+        } @else {
+          <div class="panel-head"><h3>Policies</h3><button class="primary" (click)="openRefEditor('Policy')">+ Add policy</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Policy</th><th>Member</th><th>Valid to</th><th>Max (AED)</th><th>Actions</th></tr></thead><tbody>@for(p of policiesList();track p.id){<tr><td>{{p.policyNumber}}</td><td>{{p.memberId}}</td><td>{{p.validTo}}</td><td>{{p.maxClaimAmount|number:'1.2-2'}}</td><td><div class="actions"><button class="link" (click)="openRefEditor('Policy',p.id)">Edit</button><button class="link danger-link" (click)="deleteReference('Policy',p.id)">Delete</button></div></td></tr>}@empty{<tr><td colspan="5" class="empty">No policies.</td></tr>}</tbody></table></div>
+        }
+      </section>
+      }
+      <footer>Personal demonstration · Not a medical or insurance production system.</footer>
+    </main>
+  </div>
+  @if(editor()){
+    <div class="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-label="Claim editor">
+      <div class="dialog-head"><h2>{{editor()==='new'?'Submit new claim':'Edit pending claim'}}</h2><button class="secondary" (click)="closeEditor()">Close</button></div>
+      @if(error()){<div class="error" role="alert">{{error()}}</div>}
+      <form #claimForm="ngForm" (ngSubmit)="save()">
+        <div class="form-grid">
+          <label>Member<select name="member" [(ngModel)]="form.memberId" (ngModelChange)="changeMember()" required><option [ngValue]="null">Select member</option>@for(m of lookups().members;track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label>
+          <label>Hospital<select name="hospital" [(ngModel)]="form.hospitalId" required><option [ngValue]="null">Select hospital</option>@for(h of lookups().hospitals;track h.id){<option [ngValue]="h.id">{{h.name}}</option>}</select></label>
+          <label>Policy<select name="policy" [(ngModel)]="form.policyId" required><option [ngValue]="null">Select policy</option>@for(p of policies();track p.id){<option [ngValue]="p.id">{{p.name}} · max {{p.maxClaimAmount}}</option>}</select></label>
+          <label>Service date<input name="date" type="date" [(ngModel)]="form.serviceDate" required></label>
+          <label>Amount (AED)<input name="amount" type="number" step="0.01" min="0.01" [(ngModel)]="form.amount" required></label>
+        </div>
+        <label>Description<textarea name="description" [(ngModel)]="form.description" maxlength="300" rows="3" required></textarea></label>
+        <p class="muted">Amount and eligibility are also validated by the API.</p>
+        <div class="dialog-actions"><button type="button" class="secondary" (click)="closeEditor()">Cancel</button><button class="primary" [disabled]="claimForm.invalid||busy()">{{busy()?'Saving…':'Save claim'}}</button></div>
+      </form>
+    </section></div>
+  } @else if(selected(); as c) {
+    <div class="overlay"><section class="dialog" role="dialog" aria-modal="true" aria-label="Claim details">
+      <div class="dialog-head"><h2>Claim details</h2><button class="secondary" (click)="selected.set(null)">Close</button></div>
+      <p class="muted">{{c.reference}}</p><span [class]="'status '+c.status">{{c.status}}</span>
+      <div class="details"><div><small>Member</small>{{c.memberName}}</div><div><small>Hospital</small>{{c.hospitalName}}</div><div><small>Policy</small>{{c.policyNumber}}</div><div><small>Amount</small>{{c.amount|currency:'AED':'code'}}</div><div><small>Service date</small>{{c.serviceDate}}</div></div>
+      <p>{{c.description}}</p>@if(c.rejectionReason){<p class="error">{{c.rejectionReason}}</p>}
+      <h3>Audit history</h3><div class="audit">@for(event of audit();track $index){<div><strong>{{event.action}}</strong><small>{{event.actor}} · {{event.createdAt|date:'short'}}</small></div>}@empty{<p>No history</p>}</div>
+      @if(c.status==='Pending'){<div class="dialog-actions">@if(session()?.role==='Admin'){<button class="danger" (click)="ask(c,'Delete')">Delete</button><button class="secondary" (click)="ask(c,'Rejected')">Reject</button><button class="primary" (click)="ask(c,'Approved')">Approve</button>}</div>}
+    </section></div>
+  }
+  @if(confirm();as action){
+    <div class="overlay upper"><section class="dialog small" role="dialog" aria-modal="true" aria-label="Confirm decision"><h2>{{action.kind==='Delete'?'Delete claim':action.kind==='Approved'?'Approve claim':'Reject claim'}}?</h2>
+      <p>{{action.claim.reference}} · {{action.claim.memberName}}</p>
+      @if(error()){<div class="error">{{error()}}</div>}
+      @if(action.kind==='Rejected'){<label>Rejection reason<textarea [(ngModel)]="reason" maxlength="250" rows="3" required></textarea></label>}
+      <div class="dialog-actions"><button class="secondary" (click)="confirm.set(null)">Cancel</button><button [class]="action.kind==='Delete'?'danger':'primary'" [disabled]="busy()||(action.kind==='Rejected'&&!reason.trim())" (click)="decide()">Confirm</button></div>
+    </section></div>
+  } @else if(refEditor(); as ref) {
+    <div class="overlay"><section class="dialog small" role="dialog" aria-modal="true" aria-label="Reference editor">
+      <div class="dialog-head"><h2>{{ref.id?'Edit':'Add'}} {{ref.kind}}</h2><button class="secondary" (click)="refEditor.set(null)">Close</button></div>
+      @if(error()){<div class="error" role="alert">{{error()}}</div>}
+      @if(ref.kind==='Member'){
+        <form (ngSubmit)="saveReference()"><label>Member number<input name="memberNumber" [(ngModel)]="memberForm.memberNumber" required></label><label>Full name<input name="fullName" [(ngModel)]="memberForm.fullName" required></label><div class="dialog-actions"><button type="button" class="secondary" (click)="refEditor.set(null)">Cancel</button><button class="primary" [disabled]="busy()">Save</button></div></form>
+      } @else if(ref.kind==='Hospital'){
+        <form (ngSubmit)="saveReference()"><label>Hospital name<input name="hospitalName" [(ngModel)]="hospitalForm.name" required></label><div class="dialog-actions"><button type="button" class="secondary" (click)="refEditor.set(null)">Cancel</button><button class="primary" [disabled]="busy()">Save</button></div></form>
+      } @else {
+        <form (ngSubmit)="saveReference()"><label>Member<select name="policyMember" [(ngModel)]="policyForm.memberId" required><option [ngValue]="null">Select member</option>@for(m of members();track m.id){<option [ngValue]="m.id">{{m.name}}</option>}</select></label><label>Policy number<input name="policyNumber" [(ngModel)]="policyForm.policyNumber" required></label><div class="form-grid"><label>Valid from<input name="validFrom" type="date" [(ngModel)]="policyForm.validFrom" required></label><label>Valid to<input name="validTo" type="date" [(ngModel)]="policyForm.validTo" required></label></div><label>Maximum claim amount (AED)<input name="maxAmount" type="number" min="0.01" step="0.01" [(ngModel)]="policyForm.maxClaimAmount" required></label><div class="dialog-actions"><button type="button" class="secondary" (click)="refEditor.set(null)">Cancel</button><button class="primary" [disabled]="busy()">Save</button></div></form>
+      }
+    </section></div>
+  }
+}
